@@ -1,28 +1,5 @@
 import { defineStore } from 'pinia';
-import axios from 'axios'; // Importa o Axios
-
-// Usando a variável de ambiente para a URL base da API
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-// Configuração básica do Axios para incluir a URL base
-const apiClient = axios.create({
-  baseURL: API_BASE_URL, // Ex: http://localhost/api
-  headers: {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
-  },
-});
-
-// Adiciona um interceptor para incluir o token de autenticação em todas as requisições
-apiClient.interceptors.request.use(config => {
-  const token = localStorage.getItem('user_token');
-  if (token) {
-    config.headers['Authorization'] = `Bearer ${token}`;
-  }
-  return config;
-}, error => {
-  return Promise.reject(error);
-});
+import apiClient from '@/api/axios';
 
 export const useClientsStore = defineStore('clients', {
   state: () => ({

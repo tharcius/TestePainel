@@ -2,7 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue';
 import DashboardView from '../views/DashboardView.vue';
 import ClientsIndexView from '../views/Clients/ClientsIndexView.vue';
-import ConfiguracoesView from '../views/ConfiguracoesView.vue';
+import PackagesIndexView from '../views/Packages/PackagesIndexView.vue';
+import ConfigurationsView from '../views/ConfiguracoesView.vue';
 import AppLayout from '../layouts/AppLayout.vue';
 
 const routes = [
@@ -32,9 +33,14 @@ const routes = [
         component: ClientsIndexView,
       },
       {
+        path: '/packages',
+        name: 'packages',
+        component: PackagesIndexView
+      },
+      {
         path: 'configuracoes',
         name: 'Configuracoes',
-        component: ConfiguracoesView,
+        component: ConfigurationsView,
       }
     ]
   }
