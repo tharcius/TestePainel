@@ -36,10 +36,6 @@
           <h4>Licenças Disponíveis</h4>
           <p class="card-value">{{ dashboardStore.summaryData.available_licenses }}</p>
         </div>
-        <div class="card">
-          <h4>Último Login</h4>
-          <p class="card-value">{{ timeSince(dashboardStore.summaryData.last_login_at) }}</p>
-        </div>
       </div>
     </div>
   </section>

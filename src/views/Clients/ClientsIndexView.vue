@@ -43,7 +43,7 @@
         </tr>
         <tr v-else v-for="client in filteredClients" :key="client.id">
           <td>{{ client.name }}</td>
-          <td>{{ client.phone || 'N/A' }}</td>
+          <td>{{ formatPhoneNumber(client.phone) || 'N/A' }}</td>
           <td>
               <span :class="[ 'status-badge', client.is_active ? 'active' : 'inactive' ]">
                 {{ client.is_active ? 'Ativo' : 'Inativo' }}
@@ -126,8 +126,10 @@
             :disabled="clientsStore.loading"
             class="add-screen-button">
             <span v-if="clientsStore.loading">Adicionando...</span>
-            <span v-else>
-              <span class="icon-plus-circle"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg></span>
+            <span v-else class="btn-with-icon">
+              <span class="icon-plus-circle">
+                <svg viewBox="0 0 24 24" fill="currentColor" ><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+              </span>
               Adicionar Nova Tela
             </span>
           </button>
@@ -261,25 +263,24 @@ import { ref, computed, onMounted, reactive, watch } from 'vue';
 import { useClientsStore } from '@/stores/clients';
 import { usePackagesStore } from '@/stores/packages';
 import { useUserStore } from '@/stores/user';
-import { useBouquetsStore } from '@/stores/bouquets'; // NOVO: Importa o store de bouquets
+import { useBouquetsStore } from '@/stores/bouquets';
 import { storeToRefs } from 'pinia';
 
 const clientsStore = useClientsStore();
 const packagesStore = usePackagesStore();
 const userStore = useUserStore();
-const bouquetsStore = useBouquetsStore(); // NOVO: Instância do store de bouquets
+const bouquetsStore = useBouquetsStore();
 
 const { clients, loading, error, selectedClient } = storeToRefs(clientsStore);
 const { packages } = storeToRefs(packagesStore);
 const { userId } = storeToRefs(userStore);
-const { bouquets } = storeToRefs(bouquetsStore); // NOVO: Pega a lista de bouquets
+const { bouquets } = storeToRefs(bouquetsStore);
 
 const searchTerm = ref('');
 const showScreensModal = ref(false);
 const showAddClientModal = ref(false);
-const showEditClientModal = ref(false); // NOVO: Estado para o modal de edição
+const showEditClientModal = ref(false);
 
-// Formulário de novo cliente (mantido como estava)
 const clientForm = reactive({
   user_id: null,
   name: '',
@@ -289,20 +290,19 @@ const clientForm = reactive({
   bouquets: [],
 });
 
-const phoneInputAdd = ref(''); // Para o v-model do input de telefone no modal de adição
+const phoneInputAdd = ref('');
 
-// NOVO: Formulário de edição de cliente
 const editClientForm = reactive({
-  id: null, // ID do cliente sendo editado
+  id: null,
   name: '',
   payment_date: 1,
   phone: '',
-  selectedBouquetIds: [], // IDs dos bouquets selecionados (array de números)
+  selectedBouquetIds: [],
 });
 
-const phoneInputEdit = ref(''); // Para o v-model do input de telefone no modal de edição
+const phoneInputEdit = ref('');
 
-// Máscara de telefone para Adição (mantido como estava, renomeado para clareza)
+// Máscara de telefone para Adição (mantido como estava)
 const applyPhoneMaskAdd = () => {
   let value = phoneInputAdd.value.replace(/\D/g, '');
   let maskedValue = '';
@@ -315,7 +315,7 @@ const applyPhoneMaskAdd = () => {
   clientForm.phone = value;
 };
 
-// NOVO: Máscara de telefone para Edição
+// Máscara de telefone para Edição (mantido como estava)
 const applyPhoneMaskEdit = () => {
   let value = phoneInputEdit.value.replace(/\D/g, '');
   let maskedValue = '';
@@ -328,8 +328,28 @@ const applyPhoneMaskEdit = () => {
   editClientForm.phone = value;
 };
 
+// NOVO: Função para formatar o número de telefone para exibição
+const formatPhoneNumber = (phoneNumber) => {
+  if (!phoneNumber || String(phoneNumber).trim() === '' || String(phoneNumber).trim() === 'N/A') {
+    return 'N/A';
+  }
 
-// Observa a mudança do pacote selecionado (para o modal de adição)
+  // Remove tudo que não for dígito
+  const digits = String(phoneNumber).replace(/\D/g, '');
+  const length = digits.length;
+
+  if (length === 10) { // Formato (DD) XXXX-XXXX (ex: (21) 3456-7890)
+    return `(${digits.substring(0, 2)}) ${digits.substring(2, 6)}-${digits.substring(6, 10)}`;
+  } else if (length === 11) { // Formato (DD) XXXXX-XXXX (ex: (11) 98765-4321)
+    return `(${digits.substring(0, 2)}) ${digits.substring(2, 7)}-${digits.substring(7, 11)}`;
+  } else if (length > 0) { // Para números que não se encaixam (ex: incompletos, internacionais)
+    return phoneNumber; // Retorna o número original se não conseguir formatar como BR
+  } else {
+    return 'N/A'; // Se não houver dígitos válidos, retorna N/A
+  }
+};
+
+// Observa a mudança do pacote selecionado
 watch(() => clientForm.selectedPackageId, (newPackageId) => {
   if (newPackageId !== null) {
     const selectedPkg = packages.value.find(pkg => pkg.id === newPackageId);
@@ -343,7 +363,7 @@ watch(() => clientForm.selectedPackageId, (newPackageId) => {
   }
 });
 
-// Computed para exibir os nomes dos bouquets do pacote selecionado (para o modal de adição)
+// Computed para exibir os nomes dos bouquets do pacote selecionado
 const selectedPackageBouquets = computed(() => {
   if (clientForm.selectedPackageId) {
     const selectedPkg = packages.value.find(pkg => pkg.id === clientForm.selectedPackageId);
@@ -352,12 +372,11 @@ const selectedPackageBouquets = computed(() => {
   return [];
 });
 
-
 // Chama as actions dos stores para buscar os dados ao montar o componente
 onMounted(async () => {
   clientsStore.fetchClients();
   packagesStore.fetchPackages();
-  bouquetsStore.fetchBouquets(); // NOVO: Busca todos os bouquets
+  bouquetsStore.fetchBouquets();
 
   await userStore.fetchUser();
 
@@ -376,11 +395,11 @@ const filteredClients = computed(() => {
   const lowerCaseSearchTerm = searchTerm.value.toLowerCase();
   return clients.value.filter(client =>
     client.name.toLowerCase().includes(lowerCaseSearchTerm) ||
-    (client.phone && client.phone.includes(lowerCaseSearchTerm))
+    (client.phone && String(client.phone).includes(lowerCaseSearchTerm)) // Usar String() para garantir que é string antes de includes
   );
 });
 
-// Gerenciamento da Float Box de Telas (mantido como estava)
+// Gerenciamento da Float Box de Telas
 const handleOpenScreensModal = (client) => {
   clientsStore.setSelectedClient(client);
   showScreensModal.value = true;
@@ -391,7 +410,7 @@ const handleCloseScreensModal = () => {
   showScreensModal.value = false;
 };
 
-// Gerenciamento do Modal de Adicionar Cliente (mantido como estava)
+// Gerenciamento do Modal de Adicionar Cliente
 const openAddClientModal = () => {
   clientForm.name = '';
   clientForm.payment_date = 1;
@@ -444,17 +463,14 @@ const saveNewClient = async () => {
   }
 };
 
-
-// NOVO: Gerenciamento do Modal de Editar Cliente
+// Gerenciamento do Modal de Editar Cliente
 const handleEditClient = (client) => {
-  // Preenche o formulário de edição com os dados do cliente
   editClientForm.id = client.id;
   editClientForm.name = client.name;
   editClientForm.payment_date = client.payment_date;
   editClientForm.phone = client.phone;
-  phoneInputEdit.value = client.phone; // Preenche o campo da máscara também
+  phoneInputEdit.value = client.phone;
 
-  // Mapeia os bouquets do cliente para o formato de IDs para os checkboxes
   editClientForm.selectedBouquetIds = client.bouquets ? client.bouquets.map(b => b.id) : [];
 
   showEditClientModal.value = true;
@@ -462,7 +478,7 @@ const handleEditClient = (client) => {
 
 const closeEditClientModal = () => {
   showEditClientModal.value = false;
-  editClientForm.id = null; // Limpa o ID do cliente em edição
+  editClientForm.id = null;
 };
 
 const saveEditedClient = async () => {
@@ -479,7 +495,7 @@ const saveEditedClient = async () => {
     name: editClientForm.name,
     phone: editClientForm.phone,
     payment_date: editClientForm.payment_date,
-    bouquets: editClientForm.selectedBouquetIds, // Envia os IDs dos bouquets selecionados
+    bouquets: editClientForm.selectedBouquetIds,
   };
 
   await clientsStore.updateClient(editClientForm.id, payload);
@@ -1041,6 +1057,7 @@ const saveEditedClient = async () => {
   align-items: center;
   gap: 8px;
   transition: background-color 0.2s;
+  height: 2.5rem;
 }
 
 .save-button:hover, .add-screen-button:hover {
@@ -1145,5 +1162,20 @@ const saveEditedClient = async () => {
     flex-direction: column;
     gap: 10px;
   }
+}
+
+.btn-with-icon {
+  display: flex;
+  align-items: center;
+}
+
+.btn-with-icon .icon-plus-circle {
+  margin-right: 1rem;
+}
+
+.btn-with-icon .icon-plus-circle svg {
+  height: 1.5rem;
+  width: 1.5rem;
+  margin-top: 0.5rem;
 }
 </style>

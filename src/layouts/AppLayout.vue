@@ -56,15 +56,6 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <!-- Link de Sair -->
-        <a href="#" @click.prevent="handleLogout" class="logout-link">
-          <!-- Ícone de saída (SVG inline) -->
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M13 3h-2v10h2V3zm4.55 1.55l-1.41 1.41A7.96 7.96 0 0120 12c0 4.41-3.59 8-8 8s-8-3.59-8-8c0-1.85.63-3.55 1.69-4.9l-1.42-1.42C3.21 6.55 2 9.17 2 12c0 5.52 4.48 10 10 10s10-4.48 10-10c0-2.83-1.18-5.45-3.45-7.38z"/>
-          </svg>
-          Sair
-        </a>
-        <!-- Botão do usuário logado no bottom do menu -->
         <div class="profile-link">
           <div class="user-avatar-small">
             <!-- Ícone de usuário (SVG inline) -->
@@ -74,6 +65,12 @@
           </div>
           Meu Perfil
         </div>
+        <a href="#" @click.prevent="handleLogout" class="logout-link">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M13 3h-2v10h2V3zm4.55 1.55l-1.41 1.41A7.96 7.96 0 0120 12c0 4.41-3.59 8-8 8s-8-3.59-8-8c0-1.85.63-3.55 1.69-4.9l-1.42-1.42C3.21 6.55 2 9.17 2 12c0 5.52 4.48 10 10 10s10-4.48 10-10c0-2.83-1.18-5.45-3.45-7.38z"/>
+          </svg>
+          Sair
+        </a>
       </div>
     </aside>
 
