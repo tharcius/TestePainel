@@ -2,17 +2,23 @@
   <div class="clients-content-wrapper">
     <h1 class="page-title">Gerenciamento de Clientes</h1>
 
-    <!-- Barra de Busca -->
-    <div class="search-bar-wrapper">
-      <span class="search-icon">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-      </span>
-      <input
-        type="text"
-        placeholder="Buscar por nome ou telefone..."
-        v-model="searchTerm"
-        class="search-input"
-      />
+    <!-- Barra de Busca e Botão Adicionar Cliente -->
+    <div class="header-actions-bar">
+      <div class="search-bar-wrapper">
+        <span class="search-icon">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </span>
+        <input
+          type="text"
+          placeholder="Buscar por nome ou telefone..."
+          v-model="searchTerm"
+          class="search-input"
+        />
+      </div>
+      <button @click="openAddClientModal" class="add-button">
+        <span class="icon-plus-circle"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg></span>
+        Adicionar Cliente
+      </button>
     </div>
 
     <!-- Tabela de Clientes -->
@@ -59,7 +65,7 @@
                   </span>
               </button>
               <div class="dropdown-content">
-                <button @click="handleEditClient(client.id)">
+                <button @click="handleEditClient(client)"> <!-- Passa o objeto client -->
                   <span class="icon-edit"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>
                   Editar
                 </button>
@@ -99,7 +105,6 @@
             Nenhuma tela cadastrada para este cliente.
           </div>
           <div v-else class="screens-list">
-            <!-- MUDANÇA AQUI: key agora é screen.id e exclusão usa screen.id -->
             <div v-for="screen in clientsStore.selectedClient.screens" :key="screen.id" class="screen-item">
               <div class="screen-details">
                 <p><strong>Usuário:</strong> <span class="code-text">{{ screen.username }}</span></p>
@@ -129,27 +134,241 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal para Adicionar Novo Cliente -->
+    <div v-if="showAddClientModal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Adicionar Novo Cliente</h3>
+          <button @click="closeAddClientModal" class="close-modal-button">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <form @submit.prevent="saveNewClient">
+            <div class="form-group">
+              <label for="clientNameAdd">Nome do Cliente:</label>
+              <input type="text" id="clientNameAdd" v-model="clientForm.name" required />
+            </div>
+
+            <div class="form-group">
+              <label for="paymentDateAdd">Dia de Pagamento (1-28):</label>
+              <input type="number" id="paymentDateAdd" v-model.number="clientForm.payment_date" min="1" max="28" required />
+            </div>
+
+            <div class="form-group">
+              <label for="clientPhoneAdd">Telefone (ex: (00) 90000-0000):</label>
+              <input type="text" id="clientPhoneAdd" v-model="phoneInputAdd" @input="applyPhoneMaskAdd" placeholder="(00) 90000-0000" required />
+            </div>
+
+            <div class="form-group">
+              <label for="clientPackageAdd">Pacote:</label>
+              <select id="clientPackageAdd" v-model="clientForm.selectedPackageId" required>
+                <option :value="null" disabled>Selecione um pacote</option>
+                <option v-if="packagesStore.loading" disabled>Carregando pacotes...</option>
+                <option v-else-if="packagesStore.error" disabled>{{ packagesStore.error }}</option>
+                <option v-else v-for="pkg in packagesStore.packages" :key="pkg.id" :value="pkg.id">
+                  {{ pkg.name }}
+                </option>
+              </select>
+            </div>
+
+            <div v-if="clientForm.selectedPackageId && selectedPackageBouquets.length > 0" class="form-group">
+              <label>Bouquets do Pacote Selecionado:</label>
+              <div class="bouquets-display">
+                {{ selectedPackageBouquets.map(b => b.name).join(', ') }}
+              </div>
+            </div>
+            <div v-else-if="clientForm.selectedPackageId" class="form-group">
+              <div class="bouquets-display">Nenhum bouquet associado a este pacote.</div>
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-footer">
+          <button @click="closeAddClientModal" type="button" class="cancel-button" :disabled="clientsStore.loading">Cancelar</button>
+          <button @click="saveNewClient" type="submit" class="save-button" :disabled="clientsStore.loading">
+            <span v-if="clientsStore.loading">Adicionando...</span>
+            <span v-else>Adicionar Cliente</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Novo Modal para Editar Cliente -->
+    <div v-if="showEditClientModal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Editar Cliente: {{ editClientForm.name }}</h3>
+          <button @click="closeEditClientModal" class="close-modal-button">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <form @submit.prevent="saveEditedClient">
+            <div class="form-group">
+              <label for="clientNameEdit">Nome do Cliente:</label>
+              <input type="text" id="clientNameEdit" v-model="editClientForm.name" required />
+            </div>
+
+            <div class="form-group">
+              <label for="paymentDateEdit">Dia de Pagamento (1-28):</label>
+              <input type="number" id="paymentDateEdit" v-model.number="editClientForm.payment_date" min="1" max="28" required />
+            </div>
+
+            <div class="form-group">
+              <label for="clientPhoneEdit">Telefone (ex: (00) 90000-0000):</label>
+              <input type="text" id="clientPhoneEdit" v-model="phoneInputEdit" @input="applyPhoneMaskEdit" placeholder="(00) 90000-0000" required />
+            </div>
+
+            <div class="form-group">
+              <label>Bouquets:</label>
+              <div v-if="bouquetsStore.loading" class="bouquets-loading-message">Carregando bouquets...</div>
+              <div v-else-if="bouquetsStore.error" class="bouquets-error-message">{{ bouquetsStore.error }}</div>
+              <div v-else-if="bouquets.length === 0" class="bouquets-no-data-message">Nenhum bouquet disponível.</div>
+              <div v-else class="bouquets-checkbox-group">
+                <div v-for="bouquet in bouquets" :key="bouquet.id" class="bouquet-checkbox-item">
+                  <input
+                    type="checkbox"
+                    :id="'bouquet-' + bouquet.id"
+                    :value="bouquet.id"
+                    v-model="editClientForm.selectedBouquetIds"
+                  />
+                  <label :for="'bouquet-' + bouquet.id">{{ bouquet.name }}</label>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-footer">
+          <button @click="closeEditClientModal" type="button" class="cancel-button" :disabled="clientsStore.loading">Cancelar</button>
+          <button @click="saveEditedClient" type="submit" class="save-button" :disabled="clientsStore.loading">
+            <span v-if="clientsStore.loading">Salvando...</span>
+            <span v-else>Salvar Alterações</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, reactive, watch } from 'vue';
 import { useClientsStore } from '@/stores/clients';
+import { usePackagesStore } from '@/stores/packages';
+import { useUserStore } from '@/stores/user';
+import { useBouquetsStore } from '@/stores/bouquets'; // NOVO: Importa o store de bouquets
 import { storeToRefs } from 'pinia';
 
 const clientsStore = useClientsStore();
-// Desestrutura o estado do store para manter a reatividade
+const packagesStore = usePackagesStore();
+const userStore = useUserStore();
+const bouquetsStore = useBouquetsStore(); // NOVO: Instância do store de bouquets
+
 const { clients, loading, error, selectedClient } = storeToRefs(clientsStore);
+const { packages } = storeToRefs(packagesStore);
+const { userId } = storeToRefs(userStore);
+const { bouquets } = storeToRefs(bouquetsStore); // NOVO: Pega a lista de bouquets
 
 const searchTerm = ref('');
 const showScreensModal = ref(false);
+const showAddClientModal = ref(false);
+const showEditClientModal = ref(false); // NOVO: Estado para o modal de edição
 
-// Chama a action do store para buscar os dados ao montar o componente
-onMounted(() => {
-  clientsStore.fetchClients();
+// Formulário de novo cliente (mantido como estava)
+const clientForm = reactive({
+  user_id: null,
+  name: '',
+  payment_date: 1,
+  phone: '',
+  selectedPackageId: null,
+  bouquets: [],
 });
 
-// Filtro de Clientes (agora filtra os clientes do store)
+const phoneInputAdd = ref(''); // Para o v-model do input de telefone no modal de adição
+
+// NOVO: Formulário de edição de cliente
+const editClientForm = reactive({
+  id: null, // ID do cliente sendo editado
+  name: '',
+  payment_date: 1,
+  phone: '',
+  selectedBouquetIds: [], // IDs dos bouquets selecionados (array de números)
+});
+
+const phoneInputEdit = ref(''); // Para o v-model do input de telefone no modal de edição
+
+// Máscara de telefone para Adição (mantido como estava, renomeado para clareza)
+const applyPhoneMaskAdd = () => {
+  let value = phoneInputAdd.value.replace(/\D/g, '');
+  let maskedValue = '';
+  if (value.length > 0) maskedValue += '(' + value.substring(0, 2);
+  if (value.length > 2) maskedValue += ') ';
+  if (value.length > 10) maskedValue += value.substring(2, 7) + '-' + value.substring(7, 11);
+  else if (value.length > 6) maskedValue += value.substring(2, 6) + '-' + value.substring(6, 10);
+  else maskedValue += value.substring(2);
+  phoneInputAdd.value = maskedValue;
+  clientForm.phone = value;
+};
+
+// NOVO: Máscara de telefone para Edição
+const applyPhoneMaskEdit = () => {
+  let value = phoneInputEdit.value.replace(/\D/g, '');
+  let maskedValue = '';
+  if (value.length > 0) maskedValue += '(' + value.substring(0, 2);
+  if (value.length > 2) maskedValue += ') ';
+  if (value.length > 10) maskedValue += value.substring(2, 7) + '-' + value.substring(7, 11);
+  else if (value.length > 6) maskedValue += value.substring(2, 6) + '-' + value.substring(6, 10);
+  else maskedValue += value.substring(2);
+  phoneInputEdit.value = maskedValue;
+  editClientForm.phone = value;
+};
+
+
+// Observa a mudança do pacote selecionado (para o modal de adição)
+watch(() => clientForm.selectedPackageId, (newPackageId) => {
+  if (newPackageId !== null) {
+    const selectedPkg = packages.value.find(pkg => pkg.id === newPackageId);
+    if (selectedPkg && selectedPkg.bouquets) {
+      clientForm.bouquets = selectedPkg.bouquets.map(b => b.id);
+    } else {
+      clientForm.bouquets = [];
+    }
+  } else {
+    clientForm.bouquets = [];
+  }
+});
+
+// Computed para exibir os nomes dos bouquets do pacote selecionado (para o modal de adição)
+const selectedPackageBouquets = computed(() => {
+  if (clientForm.selectedPackageId) {
+    const selectedPkg = packages.value.find(pkg => pkg.id === clientForm.selectedPackageId);
+    return selectedPkg ? selectedPkg.bouquets : [];
+  }
+  return [];
+});
+
+
+// Chama as actions dos stores para buscar os dados ao montar o componente
+onMounted(async () => {
+  clientsStore.fetchClients();
+  packagesStore.fetchPackages();
+  bouquetsStore.fetchBouquets(); // NOVO: Busca todos os bouquets
+
+  await userStore.fetchUser();
+
+  if (userId.value) {
+    clientForm.user_id = userId.value;
+  } else {
+    console.warn('User ID não disponível. Verifique a autenticação do usuário.');
+  }
+});
+
+// Filtro de Clientes
 const filteredClients = computed(() => {
   if (!searchTerm.value) {
     return clients.value;
@@ -161,25 +380,119 @@ const filteredClients = computed(() => {
   );
 });
 
-// Gerenciamento da Float Box de Telas
+// Gerenciamento da Float Box de Telas (mantido como estava)
 const handleOpenScreensModal = (client) => {
-  clientsStore.setSelectedClient(client); // Define o cliente selecionado no store
+  clientsStore.setSelectedClient(client);
   showScreensModal.value = true;
 };
 
 const handleCloseScreensModal = () => {
-  clientsStore.clearSelectedClient(); // Limpa o cliente selecionado no store
+  clientsStore.clearSelectedClient();
   showScreensModal.value = false;
 };
 
-// Funções de Ação da Tabela de Clientes
-const handleEditClient = (clientId) => {
-  alert(`Funcionalidade de edição para o cliente ID: ${clientId} ainda não implementada.`);
+// Gerenciamento do Modal de Adicionar Cliente (mantido como estava)
+const openAddClientModal = () => {
+  clientForm.name = '';
+  clientForm.payment_date = 1;
+  clientForm.phone = '';
+  phoneInputAdd.value = '';
+  clientForm.selectedPackageId = null;
+  clientForm.bouquets = [];
+
+  if (userId.value) {
+    clientForm.user_id = userId.value;
+  }
+
+  showAddClientModal.value = true;
+};
+
+const closeAddClientModal = () => {
+  showAddClientModal.value = false;
+};
+
+const saveNewClient = async () => {
+  if (!clientForm.user_id) {
+    alert('Erro: ID do usuário logado não encontrado. Não é possível adicionar o cliente.');
+    return;
+  }
+  if (!clientForm.name || !clientForm.phone || clientForm.selectedPackageId === null) {
+    alert('Por favor, preencha todos os campos obrigatórios (Nome, Telefone e Pacote).');
+    return;
+  }
+  if (clientForm.payment_date < 1 || clientForm.payment_date > 28) {
+    alert('O dia de pagamento deve ser entre 1 e 28.');
+    return;
+  }
+  if (clientForm.bouquets.length === 0) {
+    alert('O pacote selecionado não possui bouquets associados. Por favor, selecione outro pacote.');
+    return;
+  }
+
+  const payload = {
+    user_id: clientForm.user_id,
+    name: clientForm.name,
+    payment_date: clientForm.payment_date,
+    phone: clientForm.phone,
+    bouquets: clientForm.bouquets,
+  };
+
+  await clientsStore.addClient(payload);
+
+  if (!clientsStore.error) {
+    closeAddClientModal();
+  }
+};
+
+
+// NOVO: Gerenciamento do Modal de Editar Cliente
+const handleEditClient = (client) => {
+  // Preenche o formulário de edição com os dados do cliente
+  editClientForm.id = client.id;
+  editClientForm.name = client.name;
+  editClientForm.payment_date = client.payment_date;
+  editClientForm.phone = client.phone;
+  phoneInputEdit.value = client.phone; // Preenche o campo da máscara também
+
+  // Mapeia os bouquets do cliente para o formato de IDs para os checkboxes
+  editClientForm.selectedBouquetIds = client.bouquets ? client.bouquets.map(b => b.id) : [];
+
+  showEditClientModal.value = true;
+};
+
+const closeEditClientModal = () => {
+  showEditClientModal.value = false;
+  editClientForm.id = null; // Limpa o ID do cliente em edição
+};
+
+const saveEditedClient = async () => {
+  if (!editClientForm.name || !editClientForm.phone) {
+    alert('Por favor, preencha o nome e o telefone do cliente.');
+    return;
+  }
+  if (editClientForm.payment_date < 1 || editClientForm.payment_date > 28) {
+    alert('O dia de pagamento deve ser entre 1 e 28.');
+    return;
+  }
+
+  const payload = {
+    name: editClientForm.name,
+    phone: editClientForm.phone,
+    payment_date: editClientForm.payment_date,
+    bouquets: editClientForm.selectedBouquetIds, // Envia os IDs dos bouquets selecionados
+  };
+
+  await clientsStore.updateClient(editClientForm.id, payload);
+
+  if (!clientsStore.error) {
+    closeEditClientModal();
+  }
 };
 </script>
 
 <style scoped>
-/* Os estilos CSS são os mesmos da versão anterior, sem alterações de layout. */
+/* A maioria dos estilos existentes pode ser reutilizada */
+
 .clients-content-wrapper {
   padding: 25px;
   background-color: #fff;
@@ -196,14 +509,22 @@ const handleEditClient = (clientId) => {
   margin-bottom: 25px;
 }
 
+.header-actions-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  gap: 20px;
+}
+
 .search-bar-wrapper {
+  flex-grow: 1;
   background-color: #f9f9f9;
   padding: 12px 20px;
   border-radius: 8px;
   border: 1px solid #eee;
   display: flex;
   align-items: center;
-  margin-bottom: 25px;
 }
 
 .search-icon svg {
@@ -226,6 +547,32 @@ const handleEditClient = (clientId) => {
 .search-input::placeholder {
   color: #bbb;
 }
+
+.add-button {
+  background-color: #28a745;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.2s;
+}
+
+.add-button:hover {
+  background-color: #218838;
+}
+
+.add-button .icon-plus-circle svg {
+  width: 20px;
+  height: 20px;
+  color: #fff;
+}
+
 
 .clients-table-wrapper {
   border-radius: 8px;
@@ -420,6 +767,7 @@ const handleEditClient = (clientId) => {
   margin: 5px 0;
 }
 
+/* Estilos de Modal (reutilizados e adaptados para ambos os modais) */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -499,6 +847,7 @@ const handleEditClient = (clientId) => {
   margin-bottom: 20px;
 }
 
+/* Estilos específicos para o modal de Telas */
 .no-screens-message {
   text-align: center;
   color: #777;
@@ -563,14 +912,123 @@ const handleEditClient = (clientId) => {
   color: #dc3545;
 }
 
+/* Estilos de formulário gerais (para ambos os modais de formulário) */
+.form-group {
+  margin-bottom: 15px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #555;
+}
+
+.form-group input[type="text"],
+.form-group input[type="number"],
+.form-group select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 15px;
+  color: #333;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input[type="text"]:focus,
+.form-group input[type="number"]:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+}
+
+.bouquets-display {
+  background-color: #f0f0f0;
+  border: 1px solid #e0e0e0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #555;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+/* NOVO: Estilos para o grupo de checkboxes de bouquets */
+.bouquets-checkbox-group {
+  display: flex;
+  flex-wrap: wrap; /* Permite que os checkboxes quebrem a linha */
+  gap: 15px 20px; /* Espaçamento entre itens e colunas */
+  padding: 10px 0;
+  background-color: #f9f9f9;
+  border: 1px solid #eee;
+  border-radius: 6px;
+  padding: 15px;
+}
+
+.bouquet-checkbox-item {
+  display: flex;
+  align-items: center;
+  user-select: none; /* Previne seleção de texto */
+}
+
+.bouquet-checkbox-item input[type="checkbox"] {
+  width: auto; /* Deixa o tamanho padrão do checkbox */
+  height: 18px;
+  width: 18px;
+  margin-right: 8px;
+  cursor: pointer;
+  accent-color: #007bff; /* Cor do checkbox em navegadores modernos */
+}
+
+.bouquet-checkbox-item label {
+  margin-bottom: 0; /* Remove margem inferior padrão da label */
+  cursor: pointer;
+  font-weight: normal; /* Sobrescreve o font-weight: 600 do form-group label */
+  color: #444;
+}
+
+.bouquets-loading-message,
+.bouquets-error-message,
+.bouquets-no-data-message {
+  padding: 10px;
+  text-align: center;
+  color: #777;
+  font-style: italic;
+  font-size: 14px;
+}
+.bouquets-error-message {
+  color: #dc3545;
+}
+
+
 .modal-footer {
   padding-top: 15px;
   border-top: 1px solid #eee;
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
 }
 
-.add-screen-button {
+.cancel-button {
+  background-color: #6c757d;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.cancel-button:hover {
+  background-color: #5a6268;
+}
+
+.save-button, .add-screen-button {
   background-color: #007bff;
   color: #fff;
   border: none;
@@ -585,15 +1043,10 @@ const handleEditClient = (clientId) => {
   transition: background-color 0.2s;
 }
 
-.add-screen-button:hover {
+.save-button:hover, .add-screen-button:hover {
   background-color: #0056b3;
 }
 
-.add-screen-button .icon-plus-circle svg {
-  width: 20px;
-  height: 20px;
-  color: #fff;
-}
 
 @media (max-width: 768px) {
   .clients-content-wrapper {
@@ -606,13 +1059,23 @@ const handleEditClient = (clientId) => {
     margin-bottom: 20px;
   }
 
+  .header-actions-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+  }
+
   .search-bar-wrapper {
     padding: 10px 15px;
-    margin-bottom: 20px;
   }
 
   .search-input {
     font-size: 15px;
+  }
+
+  .add-button {
+    width: 100%;
+    justify-content: center;
   }
 
   .clients-table-wrapper {
@@ -676,6 +1139,11 @@ const handleEditClient = (clientId) => {
   .add-screen-button .icon-plus-circle svg {
     width: 18px;
     height: 18px;
+  }
+
+  .bouquets-checkbox-group {
+    flex-direction: column;
+    gap: 10px;
   }
 }
 </style>
