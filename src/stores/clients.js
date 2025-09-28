@@ -1,5 +1,6 @@
+// src/stores/clients.js
 import { defineStore } from 'pinia';
-import apiClient from '@/api/axios';
+import apiClient from '@/api/axios'; // Importa a instância do Axios configurada
 
 export const useClientsStore = defineStore('clients', {
   state: () => ({
@@ -7,6 +8,10 @@ export const useClientsStore = defineStore('clients', {
     loading: false,
     error: null,
     selectedClient: null,
+    currentPage: 1,
+    lastPage: 1,
+    perPage: 10,
+    totalClients: 0,
   }),
 
   getters: {
@@ -16,15 +21,26 @@ export const useClientsStore = defineStore('clients', {
   },
 
   actions: {
-    async fetchClients() {
+    async fetchClients(page = 1, perPage = this.perPage, searchTerm = '') {
       this.loading = true;
       this.error = null;
       try {
-        const response = await apiClient.get('/clients');
+        const params = { page, per_page: perPage };
+        if (searchTerm) {
+          params.search = searchTerm;
+        }
+
+        const response = await apiClient.get('/clients', { params });
+
         this.clients = response.data.data.map(client => ({
           ...client,
           is_active: client.enabled,
         }));
+        this.currentPage = response.data.current_page;
+        this.lastPage = response.data.last_page;
+        this.perPage = response.data.per_page;
+        this.totalClients = response.data.total;
+
       } catch (error) {
         console.error('Erro ao buscar clientes:', error);
         this.error = error.response?.data?.message || error.message || 'Erro de rede desconhecido';
@@ -43,16 +59,16 @@ export const useClientsStore = defineStore('clients', {
         const currentBackendEnabledStatus = this.clients[clientIndex].enabled;
         const newBackendEnabledStatus = !currentBackendEnabledStatus;
 
-        await apiClient.get(`/clients/toggle/${clientId}`);
+        await apiClient.patch(`/clients/toggle/${clientId}`);
 
         this.clients[clientIndex].enabled = newBackendEnabledStatus;
         this.clients[clientIndex].is_active = newBackendEnabledStatus;
 
-        alert(`Cliente ${this.clients[clientIndex].name} foi ${newBackendEnabledStatus ? 'ativado' : 'inativado'} com sucesso!`);
+        return { success: true, message: `Cliente ${this.clients[clientIndex].name} foi ${newBackendEnabledStatus ? 'ativado' : 'inativado'} com sucesso!` };
       } catch (error) {
         console.error('Erro ao alterar status:', error);
         this.error = error.response?.data?.message || error.message || 'Erro ao alterar status do cliente.';
-        alert(`Erro ao alterar status: ${this.error}`);
+        return { success: false, message: this.error };
       } finally {
         this.loading = false;
       }
@@ -61,20 +77,16 @@ export const useClientsStore = defineStore('clients', {
     async deleteClient(clientId) {
       this.loading = true;
       this.error = null;
-      if (!confirm(`Tem certeza que deseja deletar o cliente com ID: ${clientId}? Essa ação é irreversível!`)) {
-        this.loading = false;
-        return;
-      }
-
+      // Removido o confirm() daqui para ser tratado no componente
       try {
         await apiClient.delete(`/clients/${clientId}`);
 
         this.clients = this.clients.filter(c => c.id !== clientId);
-        alert('Cliente deletado com sucesso!');
+        return { success: true, message: 'Cliente deletado com sucesso!' };
       } catch (error) {
         console.error('Erro ao deletar cliente:', error);
         this.error = error.response?.data?.message || error.message || 'Erro ao deletar cliente.';
-        alert(`Erro ao deletar cliente: ${this.error}`);
+        return { success: false, message: this.error };
       } finally {
         this.loading = false;
       }
@@ -87,7 +99,7 @@ export const useClientsStore = defineStore('clients', {
       const bouquetString = JSON.stringify(bouquetIds);
       const payload = {
         client_id: clientId,
-        bouquet: bouquetString
+        bouquets: bouquetString
       };
 
       try {
@@ -114,12 +126,12 @@ export const useClientsStore = defineStore('clients', {
             this.selectedClient.screens.push(newScreenData);
           }
         }
-        alert('Nova tela adicionada com sucesso!');
+        return { success: true, message: 'Nova tela adicionada com sucesso!' };
 
       } catch (error) {
         console.error('Erro ao adicionar nova tela:', error);
         this.error = error.response?.data?.message || error.message || 'Erro ao adicionar nova tela.';
-        alert(`Erro ao adicionar nova tela: ${this.error}`);
+        return { success: false, message: this.error };
       } finally {
         this.loading = false;
       }
@@ -128,11 +140,7 @@ export const useClientsStore = defineStore('clients', {
     async deleteScreen(clientId, screenIdToDelete) {
       this.loading = true;
       this.error = null;
-      if (!confirm(`Tem certeza que deseja excluir esta tela (ID: ${screenIdToDelete})?`)) {
-        this.loading = false;
-        return;
-      }
-
+      // Removido o confirm() daqui para ser tratado no componente
       try {
         await apiClient.delete(`/screens/${screenIdToDelete}`);
 
@@ -147,12 +155,12 @@ export const useClientsStore = defineStore('clients', {
             this.selectedClient.screens = this.selectedClient.screens.filter(s => s.id !== screenIdToDelete);
           }
         }
-        alert('Tela excluída com sucesso!');
+        return { success: true, message: 'Tela excluída com sucesso!' };
 
       } catch (error) {
         console.error('Erro ao excluir tela:', error);
         this.error = error.response?.data?.message || error.message || 'Erro ao excluir tela.';
-        alert(`Erro ao excluir tela: ${this.error}`);
+        return { success: false, message: this.error };
       } finally {
         this.loading = false;
       }
@@ -169,45 +177,51 @@ export const useClientsStore = defineStore('clients', {
           ...newClient,
           is_active: true, // Força a exibição como ativo no frontend
         });
-        alert('Cliente adicionado com sucesso!');
+        return { success: true, message: 'Cliente adicionado com sucesso!' };
       } catch (error) {
         console.error('Erro ao adicionar cliente:', error);
         this.error = error.response?.data?.message || error.message || 'Erro ao adicionar cliente.';
-        alert(`Erro ao adicionar cliente: ${this.error}`);
+        return { success: false, message: this.error };
       } finally {
         this.loading = false;
       }
     },
 
-    // --- NOVA AÇÃO: UPDATE CLIENT ---
     async updateClient(clientId, clientData) {
       this.loading = true;
       this.error = null;
       try {
         const response = await apiClient.patch(`/clients/${clientId}`, clientData);
-        const updatedClientData = response.data; // Ou response.data.data se for aninhado
+        const updatedClientData = response.data;
 
-        // Encontra o cliente na lista e o atualiza
         const index = this.clients.findIndex(c => c.id === clientId);
         if (index !== -1) {
-          // Atualiza o cliente existente no array
-          this.clients[index] = {
-            ...this.clients[index], // Mantém propriedades que não são atualizadas pelo payload
-            ...updatedClientData,  // Aplica as atualizações do backend
-            is_active: updatedClientData.enabled, // Garante que o status 'is_active' esteja correto
+          const currentClientInStore = this.clients[index];
+
+          let clientToUpdate = {
+            ...currentClientInStore,
+            ...updatedClientData,
           };
-          alert('Cliente atualizado com sucesso!');
+
+          if (currentClientInStore.is_active === true && clientToUpdate.enabled === false) {
+            clientToUpdate.enabled = true;
+            clientToUpdate.is_active = true;
+          } else {
+            clientToUpdate.is_active = clientToUpdate.enabled;
+          }
+
+          this.clients[index] = clientToUpdate;
+          return { success: true, message: 'Cliente atualizado com sucesso!' };
         } else {
-          // Se por algum motivo o cliente não for encontrado (ex: foi deletado por outro usuário)
-          // considere refetchar a lista ou tratar de outra forma.
-          console.warn(`Cliente com ID ${clientId} não encontrado no estado local para atualização.`);
-          alert('Cliente atualizado com sucesso, mas a lista pode precisar ser recarregada.');
-          this.fetchClients(); // Refetch para garantir consistência
+          console.warn(`Cliente com ID ${clientId} não encontrado no estado local para atualização. Refetching.`);
+          // Refetch completo para garantir consistência após uma atualização
+          this.fetchClients(this.currentPage, this.perPage, this.searchTerm || '');
+          return { success: true, message: 'Cliente atualizado com sucesso, a lista será recarregada.' };
         }
       } catch (error) {
         console.error('Erro ao atualizar cliente:', error);
         this.error = error.response?.data?.message || error.message || 'Erro ao atualizar cliente.';
-        alert(`Erro ao atualizar cliente: ${this.error}`);
+        return { success: false, message: this.error };
       } finally {
         this.loading = false;
       }

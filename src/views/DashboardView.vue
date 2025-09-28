@@ -33,7 +33,7 @@
           <p class="card-value active-value">{{ dashboardStore.summaryData.total_telas }}</p>
         </div>
         <div class="card">
-          <h4>Licenças Disponíveis</h4>
+          <h4>Testes Ativos</h4>
           <p class="card-value">{{ dashboardStore.summaryData.available_licenses }}</p>
         </div>
       </div>

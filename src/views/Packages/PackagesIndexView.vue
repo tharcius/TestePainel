@@ -39,164 +39,210 @@
               </span>
             <span v-else>Nenhum</span>
           </td>
+          <!-- Ações ATUALIZADAS: botões de ícone com tooltips -->
           <td class="actions-cell">
-            <div class="action-dropdown-container">
-              <button class="action-button">
-                  <span class="icon-dots">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
-                  </span>
-              </button>
-              <div class="dropdown-content">
-                <button @click="openEditPackageModal(pkg.id)">
-                  <span class="icon-edit"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>
-                  Editar
-                </button>
-                <button @click="packagesStore.deletePackage(pkg.id)" class="danger-action">
-                  <span class="icon-trash"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></span>
-                  Deletar
-                </button>
-              </div>
-            </div>
+            <button @click="openEditPackageModal(pkg.id)" v-tooltip.top="'Editar Pacote'" class="action-icon-button">
+              <span class="icon-edit"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>
+            </button>
+            <button @click="confirmDeletePackage(pkg.id)" v-tooltip.top="'Deletar Pacote'" class="danger-action action-icon-button">
+              <span class="icon-trash"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></span>
+            </button>
           </td>
         </tr>
         </tbody>
       </table>
     </div>
 
-    <!-- Modal para Adicionar/Editar Pacote -->
-    <div v-if="showPackageModal" class="modal-overlay">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h3>{{ editingPackageId ? 'Editar Pacote' : 'Adicionar Novo Pacote' }}</h3>
-          <button @click="closePackageModal" class="close-modal-button">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-          </button>
-        </div>
-        <div class="modal-body">
-          <form @submit.prevent="savePackage">
-            <div class="form-group">
-              <label for="packageName">Nome do Pacote:</label>
-              <input type="text" id="packageName" v-model="packageForm.name" required />
-            </div>
+    <!-- Componente Toast do PrimeVue para mensagens gerais (sucesso, erro, alerta) -->
+    <Toast />
 
-            <div class="form-group">
-              <label>Bouquets:</label>
-              <div v-if="bouquetsStore.loading" class="checkbox-loading">Carregando bouquets...</div>
-              <div v-else-if="bouquetsStore.error" class="checkbox-error">{{ bouquetsStore.error }}</div>
-              <div v-else class="bouquets-checkbox-group">
-                <div v-for="bouquet in bouquetsStore.bouquets" :key="bouquet.id" class="checkbox-item">
-                  <input
-                    type="checkbox"
-                    :id="`bouquet-${bouquet.id}`"
-                    :value="bouquet.id"
-                    v-model="packageForm.selectedBouquetIds"
-                  />
-                  <label :for="`bouquet-${bouquet.id}`">{{ bouquet.name }}</label>
-                </div>
+    <!-- Componente Toast do PrimeVue para confirmações (com botões Sim/Não) -->
+    <Toast group="confirm" position="center">
+      <template #message="slotProps">
+        <div class="flex flex-column p-4" style="flex: 1">
+          <div class="text-center">
+            <i class="pi pi-exclamation-triangle" style="font-size: 3rem; color: var(--p-orange-500);"></i>
+            <h4 class="mt-3 text-lg font-semibold">{{ slotProps.message.summary }}</h4>
+            <p class="mb-4">{{ slotProps.message.detail }}</p>
+          </div>
+          <div class="flex gap-2 justify-content-center">
+            <button @click="onConfirm(slotProps.message.data)" class="p-button p-button-danger p-button-sm">Sim</button>
+            <button @click="onReject()" class="p-button p-button-text p-button-sm">Não</button>
+          </div>
+        </div>
+      </template>
+    </Toast>
+
+    <!-- Dialog para Adicionar/Editar Pacote (substitui o modal customizado) -->
+    <Dialog
+      v-model:visible="showPackageModal"
+      modal
+      :header="editingPackageId ? 'Editar Pacote' : 'Adicionar Novo Pacote'"
+      :style="{ width: '50vw' }"
+      :breakpoints="{'960px': '75vw', '641px': '100vw'}"
+    >
+      <div class="modal-body">
+        <form @submit.prevent="savePackage">
+          <div class="form-group">
+            <label for="packageName">Nome do Pacote:</label>
+            <input type="text" id="packageName" v-model="packageForm.name" required />
+          </div>
+
+          <div class="form-group">
+            <label>Bouquets:</label>
+            <div v-if="bouquetsStore.loading" class="checkbox-loading">Carregando bouquets...</div>
+            <div v-else-if="bouquetsStore.error" class="checkbox-error">{{ bouquetsStore.error }}</div>
+            <div v-else class="bouquets-checkbox-group">
+              <div v-for="bouquet in bouquetsStore.bouquets" :key="bouquet.id" class="checkbox-item">
+                <input
+                  type="checkbox"
+                  :id="`bouquet-${bouquet.id}`"
+                  :value="bouquet.id"
+                  v-model="packageForm.selectedBouquetIds"
+                />
+                <label :for="`bouquet-${bouquet.id}`">{{ bouquet.name }}</label>
               </div>
             </div>
-          </form>
-        </div>
+          </div>
+        </form>
+      </div>
+      <template #footer>
         <div class="modal-footer">
-          <button @click="closePackageModal" type="button" class="cancel-button" :disabled="packagesStore.loading">Cancelar</button>
+          <button @click="showPackageModal = false" type="button" class="cancel-button" :disabled="packagesStore.loading">Cancelar</button>
           <button @click="savePackage" type="submit" class="save-button" :disabled="packagesStore.loading">
             <span v-if="packagesStore.loading">Salvando...</span>
             <span v-else>Salvar</span>
           </button>
         </div>
-      </div>
-    </div>
+      </template>
+    </Dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, reactive, watch } from 'vue';
 import { usePackagesStore } from '@/stores/packages';
-import { useBouquetsStore } from '@/stores/bouquets'; // Importe o novo store de bouquets
+import { useBouquetsStore } from '@/stores/bouquets';
 import { storeToRefs } from 'pinia';
+import { useToast } from 'primevue/usetoast'; // Importe useToast
+import Dialog from 'primevue/dialog'; // Importe Dialog
+import Toast from 'primevue/toast';
 
 const packagesStore = usePackagesStore();
-const bouquetsStore = useBouquetsStore(); // Instância do store de bouquets
+const bouquetsStore = useBouquetsStore();
+const toast = useToast(); // Instância do toast
 
-const { selectedPackage } = storeToRefs(packagesStore); // Para reagir a selectedPackage no store
+const { selectedPackage } = storeToRefs(packagesStore);
 
 const showPackageModal = ref(false);
-const editingPackageId = ref(null); // null para adição, ID para edição
+const editingPackageId = ref(null);
 
-// Formulário reativo para os dados do pacote
 const packageForm = reactive({
   name: '',
-  selectedBouquetIds: [], // Array de IDs dos bouquets selecionados
+  selectedBouquetIds: [],
 });
 
-// Ao montar o componente, busca todos os pacotes e todos os bouquets
 onMounted(() => {
   packagesStore.fetchPackages();
-  bouquetsStore.fetchBouquets(); // Busca os bouquets
+  bouquetsStore.fetchBouquets();
 });
 
-// Observa mudanças em packagesStore.selectedPackage para preencher o formulário
-// quando um pacote é carregado para edição.
 watch(selectedPackage, (newVal) => {
   if (newVal) {
     packageForm.name = newVal.name;
-    // Garante que os IDs são números para a comparação do checkbox
     packageForm.selectedBouquetIds = newVal.bouquets ? newVal.bouquets.map(b => b.id) : [];
   } else {
-    // Limpa o formulário quando selectedPackage se torna nulo (após fechar modal, por exemplo)
     packageForm.name = '';
     packageForm.selectedBouquetIds = [];
   }
-}, { immediate: true }); // Executa a função imediatamente ao observar pela primeira vez
+}, { immediate: true });
+
+// Watcher para limpar o formulário e o selectedPackage no store quando o modal fecha
+watch(showPackageModal, (newValue) => {
+  if (!newValue) { // Se newValue é false (modal fechou)
+    editingPackageId.value = null; // Garante que o modo seja de adição na próxima abertura
+    packagesStore.clearSelectedPackage(); // Limpa o pacote selecionado no store
+    packageForm.name = ''; // Limpa o formulário
+    packageForm.selectedBouquetIds = [];
+  }
+});
 
 const openAddPackageModal = () => {
+  // A limpeza já é feita pelo watcher ao fechar, mas podemos garantir aqui também
   editingPackageId.value = null;
-  packageForm.name = ''; // Limpa o nome para o novo pacote
-  packageForm.selectedBouquetIds = []; // Limpa os bouquets selecionados
+  packageForm.name = '';
+  packageForm.selectedBouquetIds = [];
   showPackageModal.value = true;
 };
 
 const openEditPackageModal = async (packageId) => {
   editingPackageId.value = packageId;
   showPackageModal.value = true;
-  await packagesStore.showPackage(packageId); // Carrega os detalhes do pacote no store.selectedPackage
-  // O watcher acima irá preencher o packageForm quando selectedPackage for atualizado.
+  await packagesStore.showPackage(packageId);
 };
 
-const closePackageModal = () => {
-  showPackageModal.value = false;
-  editingPackageId.value = null;
-  packagesStore.clearSelectedPackage(); // Limpa o pacote selecionado no store
-  packageForm.name = ''; // Garante que o formulário seja limpo ao fechar
-  packageForm.selectedBouquetIds = [];
+// Funções para Toast de Confirmação
+const confirmDeletePackage = (packageId) => {
+  toast.add({
+    severity: 'warn',
+    summary: 'Confirmação de Exclusão',
+    detail: `Tem certeza que deseja deletar o pacote com ID: ${packageId}? Essa ação é irreversível!`,
+    group: 'confirm',
+    life: 10000,
+    data: {
+      action: 'deletePackage',
+      packageId: packageId
+    }
+  });
 };
+
+const onConfirm = async (data) => {
+  toast.removeGroup('confirm');
+
+  if (data.action === 'deletePackage') {
+    const result = await packagesStore.deletePackage(data.packageId); // Assumindo que deletePackage retorna { success, message }
+    if (result.success) {
+      toast.add({ severity: 'success', summary: 'Sucesso', detail: result.message, life: 3000 });
+      packagesStore.fetchPackages(); // Refresca a lista após a exclusão
+    } else {
+      toast.add({ severity: 'error', summary: 'Erro', detail: result.message, life: 5000 });
+    }
+  }
+};
+
+const onReject = () => {
+  toast.removeGroup('confirm');
+};
+
 
 const savePackage = async () => {
   if (!packageForm.name) {
-    alert('O nome do pacote é obrigatório.');
+    toast.add({ severity: 'warn', summary: 'Validação', detail: 'O nome do pacote é obrigatório.', life: 3000 });
     return;
   }
 
+  let result;
   if (editingPackageId.value) {
     // Modo de Edição
-    await packagesStore.updatePackage(
+    result = await packagesStore.updatePackage(
       editingPackageId.value,
       packageForm.name,
       packageForm.selectedBouquetIds
     );
   } else {
     // Modo de Adição
-    await packagesStore.addPackage(
+    result = await packagesStore.addPackage(
       packageForm.name,
       packageForm.selectedBouquetIds
     );
   }
 
-  // Se a operação foi bem-sucedida, feche o modal.
-  // A atualização da tabela deve ser tratada pela reatividade do Pinia.
-  // Caso deseje forçar um refresh completo da tabela: packagesStore.fetchPackages();
-  if (!packagesStore.error) { // Só fecha se não houve erro
-    closePackageModal();
+  if (result.success) {
+    showPackageModal.value = false; // Fecha o modal
+    toast.add({ severity: 'success', summary: 'Sucesso', detail: result.message, life: 3000 });
+    packagesStore.fetchPackages(); // Atualiza a lista de pacotes
+  } else {
+    toast.add({ severity: 'error', summary: 'Erro', detail: result.message, life: 5000 });
   }
 };
 </script>
@@ -313,129 +359,62 @@ const savePackage = async () => {
   font-style: italic;
 }
 
-/* Estilos para o dropdown de ações da tabela */
+/* NOVO: Estilos para a célula de ações (mesmos do ClientIndexView) */
 .actions-cell {
   position: relative;
-  width: 80px;
+  width: auto; /* Permite que a largura se ajuste ao conteúdo */
+  display: flex; /* Transforma a célula em um container flex */
+  gap: 8px; /* Espaçamento entre os botões */
+  justify-content: flex-start; /* Alinha os botões ao início da célula */
+  align-items: center; /* Centraliza os botões verticalmente */
 }
 
-.action-dropdown-container {
-  position: relative;
-  display: inline-block;
-}
-
-.action-button {
+/* NOVO: Estilos para os botões de ícone (mesmos do ClientIndexView) */
+.action-icon-button {
   background: none;
   border: none;
   cursor: pointer;
-  padding: 5px;
-  border-radius: 50%;
+  padding: 5px; /* Ajuste o padding para o tamanho do botão */
+  border-radius: 50%; /* Torna o botão circular */
   transition: background-color 0.2s;
-}
-
-.action-button:hover {
-  background-color: #f0f0f0;
-}
-
-.action-button .icon-dots svg {
-  width: 20px;
-  height: 20px;
-  color: #888;
-}
-
-.dropdown-content {
-  display: none;
-  position: absolute;
-  background-color: #fff;
-  min-width: 160px;
-  box-shadow: 0 8px 16px rgba(0,0,0,0.2);
-  z-index: 100;
-  right: 0;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.action-dropdown-container:hover .dropdown-content,
-.action-dropdown-container:focus-within .dropdown-content {
-  display: block;
-}
-
-.dropdown-content button {
-  color: #555;
-  padding: 10px 15px;
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 14px;
-  transition: background-color 0.2s;
-}
-
-.dropdown-content button:hover {
-  background-color: #f0f0f0;
-}
-
-.dropdown-content button svg {
-  width: 16px;
-  height: 16px;
-  color: #888;
-}
-
-.dropdown-content button.danger-action {
-  color: #dc3545;
-}
-.dropdown-content button.danger-action svg {
-  color: #dc3545;
-}
-.dropdown-content button.danger-action:hover {
-  background-color: #ffeaea;
-}
-
-/* Estilos do Modal */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
+  display: flex; /* Para centralizar o SVG dentro do botão */
   justify-content: center;
   align-items: center;
-  z-index: 1000;
-  backdrop-filter: blur(3px);
+  width: 32px; /* Define largura e altura fixas para botões quadrados/redondos */
+  height: 32px;
+  flex-shrink: 0; /* Previne que os botões encolham em telas pequenas */
 }
 
-.modal-content {
-  background-color: #fff;
-  padding: 25px;
-  border-radius: 10px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  width: 90%;
-  max-width: 550px;
-  animation: fadeInScaleUp 0.3s ease-out forwards;
-  display: flex;
-  flex-direction: column;
-  max-height: 90vh;
+.action-icon-button:hover {
+  background-color: #f0f0f0; /* Fundo padrão ao passar o mouse */
 }
 
-@keyframes fadeInScaleUp {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.action-icon-button svg {
+  width: 18px; /* Tamanho do ícone dentro do botão */
+  height: 18px;
+  color: #888; /* Cor padrão do ícone */
 }
 
-.modal-header {
+/* Sobrescreve estilos para botões de ação perigosa */
+.action-icon-button.danger-action:hover {
+  background-color: #ffeaea; /* Fundo de hover para ações perigosas */
+}
+.action-icon-button.danger-action svg {
+  color: #dc3545; /* Cor do ícone para ações perigosas */
+}
+
+/* REMOVIDOS: Estilos de dropdown que não são mais necessários */
+/* .action-dropdown-container { ... } */
+/* .action-button { ... } */
+/* .dropdown-content { ... } */
+
+
+/* Estilos do Modal (AGORA PARA PRIME VUE DIALOG) */
+/* Os estilos .modal-overlay, .modal-content, @keyframes fadeInScaleUp
+   NÃO SÃO MAIS NECESSÁRIOS, pois o PrimeVue Dialog cuida disso.
+   Você pode ter estilos globais para p-dialog ou sobrescrever aqui. */
+
+.modal-header { /* PrimeVue Dialog tem seu próprio header, este é redundante */
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -450,7 +429,7 @@ const savePackage = async () => {
   color: #333;
 }
 
-.close-modal-button {
+.close-modal-button { /* PrimeVue Dialog tem seu próprio botão de fechar */
   background: none;
   border: none;
   cursor: pointer;
@@ -469,11 +448,21 @@ const savePackage = async () => {
   color: #888;
 }
 
+/* Estes classes .modal-body e .modal-footer são mantidas no HTML para seus estilos */
+/* O PrimeVue Dialog tem as classes .p-dialog-content e .p-dialog-footer para customização */
 .modal-body {
   flex-grow: 1;
   overflow-y: auto;
   padding-right: 10px; /* Para acomodar a barra de rolagem */
   margin-bottom: 20px;
+}
+
+.modal-footer {
+  padding-top: 15px;
+  border-top: 1px solid #eee;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 /* Estilos de Formulário */
@@ -547,15 +536,6 @@ const savePackage = async () => {
   color: #dc3545;
 }
 
-
-.modal-footer {
-  padding-top: 15px;
-  border-top: 1px solid #eee;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
 .cancel-button {
   background-color: #6c757d;
   color: #fff;
@@ -610,7 +590,7 @@ const savePackage = async () => {
     font-size: 14px;
   }
 
-  .modal-content {
+  .modal-content { /* Este estilo não é mais aplicado ao Dialog do PrimeVue diretamente */
     padding: 20px;
   }
 

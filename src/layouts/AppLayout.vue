@@ -56,15 +56,6 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="profile-link">
-          <div class="user-avatar-small">
-            <!-- Ícone de usuário (SVG inline) -->
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.93 0 3.5 1.57 3.5 3.5S13.93 12 12 12s-3.5-1.57-3.5-3.5S10.07 5 12 5zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08s5.97 1.09 6 3.08c-1.29 1.94-3.5 3.22-6 3.22z"/>
-            </svg>
-          </div>
-          Meu Perfil
-        </div>
         <a href="#" @click.prevent="handleLogout" class="logout-link">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M13 3h-2v10h2V3zm4.55 1.55l-1.41 1.41A7.96 7.96 0 0120 12c0 4.41-3.59 8-8 8s-8-3.59-8-8c0-1.85.63-3.55 1.69-4.9l-1.42-1.42C3.21 6.55 2 9.17 2 12c0 5.52 4.48 10 10 10s10-4.48 10-10c0-2.83-1.18-5.45-3.45-7.38z"/>
